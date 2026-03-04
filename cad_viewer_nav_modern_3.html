@@ -1,0 +1,1923 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CAD Viewer — NAV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:      #080c0a;
+  --panel:   #0b0f0d;
+  --panel2:  #0f1410;
+  --panel3:  #131a15;
+  --border:  #1c2620;
+  --border2: #243028;
+  --text:    #c4d9cc;
+  --muted:   #4a6054;
+  --dim:     #2a3830;
+  --green:   #39d98a;
+  --cyan:    #00e5cc;
+  --amber:   #f0b429;
+  --red:     #f05050;
+  --mono:    'JetBrains Mono', ui-monospace, monospace;
+  --syne:    'Syne', system-ui, sans-serif;
+  --panel-w: 292px;
+  --topbar-h: 50px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+::-webkit-scrollbar { width: 3px; }
+::-webkit-scrollbar-track { background: var(--panel); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+html, body { height: 100vh; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ═══════════════════════════════════
+   TOPBAR
+═══════════════════════════════════ */
+.topbar {
+  height: var(--topbar-h);
+  background: var(--panel);
+  border-bottom: 1px solid var(--border2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  position: relative;
+  z-index: 50;
+}
+/* top accent line */
+.topbar::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--green) 40%, var(--cyan) 60%, transparent);
+  opacity: .55;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.brand-hex {
+  width: 34px; height: 34px;
+  position: relative;
+  display: grid; place-items: center;
+}
+.brand-hex svg { width: 34px; height: 34px; }
+.brand-labels { line-height: 1; }
+.brand-name {
+  font-family: var(--syne);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: .06em;
+}
+.brand-name em { color: var(--green); font-style: normal; }
+.brand-tag {
+  font-family: var(--mono);
+  font-size: 8px;
+  color: var(--muted);
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* center nav hints */
+.nav-hints {
+  position: absolute;
+  left: 50%; transform: translateX(-50%);
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.nh {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted);
+  padding: 3px 8px;
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  background: var(--panel2);
+  white-space: nowrap;
+  letter-spacing: .04em;
+}
+.nh b { color: var(--green); }
+
+/* status badge */
+.status {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: 3px;
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  background: var(--panel2);
+  transition: all .2s;
+}
+.status.ok   { color: var(--green); border-color: rgba(57,217,138,.3); background: rgba(57,217,138,.04); }
+.status.warn { color: var(--red);   border-color: rgba(240,80,80,.3);  background: rgba(240,80,80,.04); }
+
+/* ═══════════════════════════════════
+   LAYOUT
+═══════════════════════════════════ */
+.main {
+  display: flex;
+  height: calc(100vh - var(--topbar-h));
+}
+
+/* ═══════════════════════════════════
+   LEFT PANEL
+═══════════════════════════════════ */
+.left {
+  width: var(--panel-w);
+  flex: 0 0 var(--panel-w);
+  background: var(--panel);
+  border-right: 1px solid var(--border2);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: width .28s cubic-bezier(.4,0,.2,1),
+              flex-basis .28s cubic-bezier(.4,0,.2,1),
+              opacity .2s ease;
+}
+.left.collapsed {
+  width: 0 !important;
+  flex: 0 0 0 !important;
+  opacity: 0;
+  pointer-events: none;
+  border-right: none;
+}
+
+/* Toggle butonu */
+.panel-toggle {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  z-index: 100;
+  width: 22px;
+  height: 48px;
+  background: var(--panel2);
+  border: 1px solid var(--border2);
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  transition: left .28s cubic-bezier(.4,0,.2,1), color .2s, background .2s;
+}
+.panel-toggle:hover { background: var(--panel3); color: var(--green); }
+.panel-toggle svg { transition: transform .28s ease; }
+.panel-toggle.collapsed svg { transform: rotate(180deg); }
+
+.sec {
+  padding: 14px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.sec:last-child { border-bottom: none; }
+
+/* section heading */
+.sec h3 {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sec h3::before {
+  content: '';
+  width: 14px; height: 1px;
+  background: var(--green);
+  border-radius: 1px;
+  flex-shrink: 0;
+}
+.sec h3::after {
+  content: '';
+  flex: 1; height: 1px;
+  background: linear-gradient(90deg, var(--border2), transparent);
+}
+
+/* hint */
+.hint {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.65;
+  padding: 8px 9px;
+  background: var(--panel2);
+  border-left: 2px solid var(--border2);
+  border-radius: 0 3px 3px 0;
+}
+.hint b { color: var(--text); }
+
+/* drop zone */
+.drop {
+  border: 1px dashed var(--border2);
+  border-radius: 6px;
+  padding: 18px 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: .2s;
+  position: relative;
+  background: var(--panel2);
+  overflow: hidden;
+}
+.drop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 10px,
+    rgba(57,217,138,.018) 10px,
+    rgba(57,217,138,.018) 11px
+  );
+  pointer-events: none;
+}
+.drop:hover, .drop.drag {
+  border-color: var(--green);
+  background: rgba(57,217,138,.04);
+}
+.drop input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.drop-icon {
+  width: 38px; height: 38px;
+  margin: 0 auto 10px;
+  display: grid; place-items: center;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--panel3);
+  color: var(--green);
+  position: relative; z-index: 1;
+}
+.drop-icon svg { width: 18px; height: 18px; }
+.drop .t1 { font-family: var(--syne); font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 5px; position: relative; z-index: 1; }
+.drop .t2 { font-size: 9px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; line-height: 1.8; position: relative; z-index: 1; }
+
+/* select / field */
+select, .field {
+  width: 100%;
+  background: var(--panel2);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 4px;
+  outline: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  transition: border-color .15s;
+  appearance: none;
+}
+select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%234a6054'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 28px;
+  cursor: pointer;
+}
+select:focus, .field:focus { border-color: var(--green); }
+
+/* buttons */
+.btn {
+  width: 100%;
+  display: flex; align-items: center; gap: 8px; justify-content: flex-start;
+  background: var(--panel2);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  padding: 9px 12px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: all .15s;
+}
+.btn:hover {
+  background: var(--panel3);
+  border-color: var(--green);
+  color: var(--green);
+}
+.btn.active {
+  border-color: var(--green);
+  color: var(--green);
+  background: rgba(57,217,138,.07);
+  box-shadow: inset 0 0 0 1px rgba(57,217,138,.12);
+}
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+.btn.small { padding: 7px 10px; font-size: 10.5px; }
+.btn .ico { width: 16px; height: 16px; display: grid; place-items: center; flex-shrink: 0; }
+.btn .ico svg { width: 16px; height: 16px; }
+
+.row { display: flex; gap: 8px; align-items: center; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+/* kv cards */
+.kv {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+.kv .k {
+  font-size: 8px;
+  color: var(--muted);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.kv .v {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--green);
+  word-break: break-all;
+  line-height: 1.3;
+}
+.kv .v.cyan  { color: var(--cyan); }
+.kv .v.amber { color: var(--amber); }
+
+/* ═══════════════════════════════════
+   VIEWPORT
+═══════════════════════════════════ */
+.view {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+canvas {
+  width: 100%; height: 100%;
+  display: block;
+  background: #060908;
+}
+
+/* ── toolbar ── */
+.toolbar {
+  position: absolute;
+  left: 12px; top: 12px;
+  display: flex;
+  gap: 4px;
+  z-index: 10;
+  background: rgba(11,15,13,.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border2);
+  padding: 6px;
+  border-radius: 8px;
+}
+.toolbar::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 10px; right: 10px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+  opacity: .4;
+  border-radius: 1px;
+}
+.tbtn {
+  width: 36px; height: 36px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  display: grid; place-items: center;
+  cursor: pointer;
+  transition: all .15s;
+}
+.tbtn:hover {
+  background: var(--panel3);
+  border-color: var(--border2);
+  color: var(--text);
+}
+.tbtn.active {
+  background: rgba(57,217,138,.1);
+  border-color: rgba(57,217,138,.45);
+  color: var(--green);
+}
+.tbtn svg { width: 18px; height: 18px; }
+.toolbar-sep {
+  width: 1px;
+  background: var(--border2);
+  margin: 3px 2px;
+  align-self: stretch;
+}
+
+/* ── badge (top right) ── */
+.badge {
+  position: absolute;
+  right: 12px; top: 12px;
+  z-index: 10;
+  font-size: 9px;
+  color: var(--muted);
+  background: rgba(11,15,13,.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border2);
+  padding: 7px 12px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: .06em;
+}
+.badge b { color: var(--cyan); }
+
+/* ── overlay ── */
+.overlay {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  z-index: 5;
+  pointer-events: none;
+  transition: opacity .25s;
+  opacity: 1;
+}
+.overlay.hide { opacity: 0; }
+.overlay .box {
+  text-align: center;
+  max-width: 500px;
+  padding: 28px 32px;
+  border-radius: 12px;
+  background: rgba(11,15,13,.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border2);
+  position: relative;
+  overflow: hidden;
+}
+.overlay .box::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--green) 40%, var(--cyan) 60%, transparent);
+  opacity: .5;
+}
+.overlay-icon {
+  width: 52px; height: 52px;
+  margin: 0 auto 16px;
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  display: grid; place-items: center;
+  background: var(--panel3);
+  color: var(--green);
+  animation: glow-pulse 3s ease-in-out infinite;
+}
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50%       { box-shadow: 0 0 0 8px rgba(57,217,138,.06); }
+}
+.overlay-icon svg { width: 24px; height: 24px; }
+.overlay .box h2 {
+  font-family: var(--syne);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+  letter-spacing: .02em;
+}
+.overlay .box p { font-size: 11px; color: var(--muted); line-height: 1.65; }
+.keys {
+  margin-top: 14px;
+  display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
+}
+.key {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted);
+  padding: 3px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border2);
+  background: var(--panel2);
+  letter-spacing: .04em;
+}
+
+/* ── loading ── */
+.loading {
+  position: absolute; inset: 0;
+  display: none; place-items: center;
+  z-index: 50;
+  background: rgba(6,9,8,.9);
+  backdrop-filter: blur(4px);
+}
+.loading.on { display: grid; }
+.loading-inner { text-align: center; }
+.spin-wrap {
+  width: 52px; height: 52px;
+  margin: 0 auto 14px;
+  position: relative;
+}
+.spin {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--border2);
+  border-top-color: var(--green);
+  animation: spin .85s linear infinite;
+}
+.spin-inner {
+  position: absolute; inset: 8px;
+  border-radius: 50%;
+  border: 1px dashed var(--border2);
+  border-bottom-color: var(--cyan);
+  animation: spin 2s linear infinite reverse;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.ltxt {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--green);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.loading-bar {
+  width: 140px;
+  height: 1px;
+  background: var(--border2);
+  margin: 10px auto 0;
+  border-radius: 1px;
+  overflow: hidden;
+}
+.loading-bar-fill {
+  height: 100%;
+  width: 45%;
+  background: linear-gradient(90deg, var(--green), var(--cyan));
+  animation: bar-sweep 1.4s ease-in-out infinite;
+}
+@keyframes bar-sweep {
+  0%   { transform: translateX(-120%); width: 45%; }
+  100% { transform: translateX(320%);  width: 45%; }
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-hex">
+      <svg viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- outer hex -->
+        <polygon points="17,2 30,9.5 30,24.5 17,32 4,24.5 4,9.5"
+                 stroke="#39d98a" stroke-width="1" fill="none" opacity=".7"/>
+        <!-- inner hex -->
+        <polygon points="17,9 23,12.5 23,19.5 17,23 11,19.5 11,12.5"
+                 stroke="#00e5cc" stroke-width=".8" fill="none" opacity=".5"/>
+        <!-- center dot -->
+        <circle cx="17" cy="16" r="2" fill="#39d98a"/>
+        <!-- axis lines -->
+        <line x1="17" y1="2"  x2="17" y2="9"  stroke="#39d98a" stroke-width=".8"/>
+        <line x1="17" y1="23" x2="17" y2="32" stroke="#39d98a" stroke-width=".8"/>
+        <line x1="4"  y1="9.5" x2="11" y2="12.5" stroke="#39d98a" stroke-width=".8"/>
+        <line x1="23" y1="19.5" x2="30" y2="24.5" stroke="#39d98a" stroke-width=".8"/>
+      </svg>
+    </div>
+    <div class="brand-labels">
+      <div class="brand-name">CAD<em> NAV</em></div>
+      <div class="brand-tag">CATIA-like · Browser</div>
+    </div>
+  </div>
+
+  <div class="nav-hints">
+    <span class="nh"><b>MMB</b> Rotate</span>
+    <span class="nh"><b>⇧MMB</b> Pan</span>
+    <span class="nh"><b>^MMB</b> Zoom</span>
+    <span class="nh"><b>F</b> Fit&nbsp;&nbsp;<b>R</b> Reset</span>
+    <span class="nh"><b>1–4</b> Views</span>
+  </div>
+
+  <div id="status" class="status ok">HAZIR</div>
+</header>
+
+<!-- MAIN -->
+<div class="main" style="position:relative">
+
+  <!-- PANEL TOGGLE -->
+  <button class="panel-toggle" id="panelToggle" onclick="togglePanel()" title="Paneli Gizle/Göster">
+    <svg width="10" height="14" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="7,2 2,7 7,12"/>
+    </svg>
+  </button>
+
+  <!-- LEFT PANEL -->
+  <aside class="left" id="leftPanel">
+
+    <!-- Dosya Aç -->
+    <div class="sec">
+      <h3>Dosya Aç</h3>
+      <label class="drop" id="dropZone">
+        <input id="fileInput" type="file"
+               accept=".stl,.STL,.obj,.OBJ,.gltf,.GLTF,.glb,.GLB,.stp,.STP,.step,.STEP"/>
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 16 12 12 8 16"/>
+            <line x1="12" y1="12" x2="12" y2="21"/>
+            <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+          </svg>
+        </div>
+        <div class="t1">Dosya seç / sürükle-bırak</div>
+        <div class="t2">STP · STEP · STL · OBJ<br>GLTF · GLB</div>
+      </label>
+      <div style="margin-top:10px" class="hint">
+        <b>MMB</b> sürükle = Rotate &nbsp;·&nbsp; <b>Shift+MMB</b> = Pan<br>
+        <b>Ctrl+MMB</b> = Zoom &nbsp;·&nbsp; Wheel = Zoom<br>
+        <b>F</b> = Fit &nbsp;·&nbsp; <b>R</b> = Reset &nbsp;·&nbsp; <b>1/2/3/4</b> = Views
+      </div>
+    </div>
+
+    <!-- STEP Kalite -->
+    <div class="sec">
+      <h3>STEP Mesh Kalitesi</h3>
+      <div class="hint" style="margin-bottom:10px">
+        Triangulation sıklaştırılır. <b>Ultra</b> daha pürüzsüz, daha ağır.
+      </div>
+      <select id="meshQuality">
+        <option value="normal" selected>Normal</option>
+        <option value="high">High</option>
+        <option value="ultra">Ultra</option>
+      </select>
+    </div>
+
+    <!-- Fizik -->
+    <div class="sec">
+      <h3>Fizik</h3>
+      <div class="row" style="margin-bottom:8px">
+        <input id="density" class="field" type="number" value="7850" min="0" step="1"
+               placeholder="Yoğunluk (kg/m³)"/>
+      </div>
+      <div class="hint">Yoğunluk (kg/m³) — Kütle = Hacim × Yoğunluk</div>
+    </div>
+
+    <!-- Ölçüm -->
+    <div class="sec" id="secMeasure">
+      <h3>Ölçüm</h3>
+      <div class="grid2" style="margin-bottom:8px">
+        <button class="btn small" id="btnMeasure" title="Tek nokta ölçümü">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/>
+            </svg>
+          </span>
+          Measure
+        </button>
+        <button class="btn small" id="btnBetween" title="İki nokta arası ölçüm">
+          <span class="ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <line x1="2"  y1="9" x2="2"  y2="15"/>
+              <line x1="22" y1="9" x2="22" y2="15"/>
+            </svg>
+          </span>
+          Between
+        </button>
+      </div>
+      <button class="btn small" id="btnClearMeasure" title="Ölçüm işaretlerini temizle"
+              style="margin-bottom:10px">
+        <span class="ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6l-1 14H6L5 6"/>
+          </svg>
+        </span>
+        Temizle
+      </button>
+
+      <div class="hint" style="margin-bottom:10px">
+        <b>Measure</b>: 1 nokta seç — XYZ + orijine mesafe<br>
+        <b>Between</b>: 2 nokta seç — ΔX ΔY ΔZ + dist<br>
+        <b>Esc</b>: ölçümü kapatır
+      </div>
+
+      <div class="kv" style="margin-bottom:6px">
+        <div class="k">MOD</div>
+        <div id="measMode" class="v">—</div>
+      </div>
+      <div class="kv" style="margin-bottom:6px">
+        <div class="k">P1 (mm)</div>
+        <div id="measP1" class="v">—</div>
+      </div>
+      <div class="kv" style="margin-bottom:6px">
+        <div class="k">P2 (mm)</div>
+        <div id="measP2" class="v">—</div>
+      </div>
+      <div class="grid2">
+        <div class="kv">
+          <div class="k">Δ (mm)</div>
+          <div id="measD" class="v">—</div>
+        </div>
+        <div class="kv">
+          <div class="k">MESAFE (mm)</div>
+          <div id="measDist" class="v cyan">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model Bilgisi -->
+    <div class="sec">
+      <h3>Model Bilgisi</h3>
+      <div class="grid2">
+        <div class="kv"><div class="k">DOSYA</div><div id="iName" class="v">—</div></div>
+        <div class="kv"><div class="k">FORMAT</div><div id="iFmt" class="v">—</div></div>
+        <div class="kv"><div class="k">FACE</div><div id="iFace" class="v">—</div></div>
+        <div class="kv"><div class="k">VERT</div><div id="iVert" class="v">—</div></div>
+        <div class="kv"><div class="k">HACİM (m³)</div><div id="iVol" class="v amber">—</div></div>
+        <div class="kv"><div class="k">KÜTLE</div><div id="iMass" class="v amber">—</div></div>
+      </div>
+
+      <button class="btn small" id="btnDownloadSTL" onclick="downloadSTL()"
+              disabled style="margin-top:12px;width:100%">
+        <span class="ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </span>
+        STL İndir
+      </button>
+    </div>
+
+  </aside>
+
+  <!-- VIEWPORT -->
+  <section class="view" id="view">
+
+    <!-- Toolbar -->
+    <div class="toolbar" id="toolbar">
+      <button class="tbtn active" id="btnRotate" title="Rotate (MMB)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>
+        </svg>
+      </button>
+      <button class="tbtn" id="btnPan" title="Pan (Shift+MMB / RMB)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/>
+        </svg>
+      </button>
+      <button class="tbtn" id="btnZoom" title="Zoom (Wheel / Ctrl+MMB)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/>
+        </svg>
+      </button>
+      <button class="tbtn" id="btnFit" title="Fit (F)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 3H3v6M3 3l7 7M15 21h6v-6M21 21l-7-7"/>
+        </svg>
+      </button>
+      <button class="tbtn" id="btnReset" title="Reset (R)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>
+        </svg>
+      </button>
+      <div class="toolbar-sep"></div>
+      <button class="tbtn" id="btnFront" title="Front (1)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="6" width="14" height="12" rx="2"/>
+          <path d="M8 10h8M8 14h8"/>
+        </svg>
+      </button>
+      <button class="tbtn" id="btnRight" title="Right (2)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 6h6l4 4v8H7z"/><path d="M13 6v4h4"/>
+        </svg>
+      </button>
+      <button class="tbtn" id="btnTop" title="Top (3)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 9l6-4 6 4v10H6z"/><path d="M6 9h12"/>
+        </svg>
+      </button>
+      <button class="tbtn" id="btnIso" title="Iso (4)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l8 5v10l-8 5-8-5V7l8-5z"/>
+          <path d="M12 7l8 5M12 7L4 12M12 22V12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Badge -->
+    <div class="badge">
+      <span>Wheel: <b>soft</b></span>
+      <span>Near/Far: <b>auto</b></span>
+    </div>
+
+    <!-- Overlay -->
+    <div class="overlay" id="overlay">
+      <div class="box">
+        <div class="overlay-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l8 5v10l-8 5-8-5V7l8-5z"/>
+            <path d="M12 7v10"/><path d="M7.7 9.3L12 12l4.3-2.7"/>
+          </svg>
+        </div>
+        <h2>Model Yükle</h2>
+        <p>Sol panelden dosya seç veya buraya sürükle-bırak.<br>
+           STP/STEP dosyaları tarayıcıda triangulate edilir.</p>
+        <div class="keys">
+          <span class="key">MMB Rotate</span>
+          <span class="key">Shift+MMB Pan</span>
+          <span class="key">Ctrl+MMB Zoom</span>
+          <span class="key">F Fit</span>
+          <span class="key">R Reset</span>
+          <span class="key">1/2/3/4 Views</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+      <div class="loading-inner">
+        <div class="spin-wrap">
+          <div class="spin"></div>
+          <div class="spin-inner"></div>
+        </div>
+        <div id="ltxt" class="ltxt">Yükleniyor</div>
+        <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+      </div>
+    </div>
+
+    <canvas id="c"></canvas>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script>
+/* =========================
+   CORE STATE
+========================= */
+let scene, camera, renderer;
+let meshRoot = null;
+let grid = null;
+let axes = null;
+let dirLight = null;
+
+const raycaster = new THREE.Raycaster();
+
+const sph = { r: 6, theta: Math.PI/4, phi: Math.PI/3 }; // spherical around target
+const target = new THREE.Vector3(0,0,0);
+const panOff = new THREE.Vector3(0,0,0);
+
+let dragging = false;
+let navAction = null; // 'rot'|'pan'|'zoom'
+let navStart = { x:0, y:0, r0:0, theta0:0, phi0:0, pan0:new THREE.Vector3() };
+
+let densityKgM3 = 7850;
+
+/* =========================
+   UI HELPERS
+========================= */
+const $ = (id)=>document.getElementById(id);
+function setStatus(kind, txt){
+  const el = $('status');
+  el.className = 'status ' + (kind||'ok');
+  el.textContent = (txt||'').toUpperCase().slice(0,34);
+}
+function showLoading(on, txt){
+  $('loading').classList.toggle('on', !!on);
+  if (txt) $('ltxt').textContent = txt;
+}
+function setOverlayVisible(v){
+  $('overlay').classList.toggle('hide', !v);
+}
+
+/* =========================
+   MEASURE / MEASURE BETWEEN
+========================= */
+const measure = {
+  mode: 'none', // 'none'|'measure'|'between'
+  p1: null,
+  p2: null,
+  group: null,
+  line: null
+};
+
+function fmt(n){ return (Math.abs(n) >= 1000 ? n.toFixed(2) : n.toFixed(3)); }
+function fmtV(v){
+  if (!v) return '—';
+  return `${fmt(v.x)}, ${fmt(v.y)}, ${fmt(v.z)}`;
+}
+function setMeasureUI(){
+  $('measMode').textContent = measure.mode==='none' ? '—' : measure.mode.toUpperCase();
+  $('measP1').textContent = fmtV(measure.p1);
+  $('measP2').textContent = fmtV(measure.p2);
+
+  if (measure.mode==='between' && measure.p1 && measure.p2){
+    const d = new THREE.Vector3().subVectors(measure.p2, measure.p1);
+    const dist = measure.p1.distanceTo(measure.p2);
+    $('measD').textContent = `${fmt(d.x)}, ${fmt(d.y)}, ${fmt(d.z)}`;
+    $('measDist').textContent = fmt(dist);
+  } else if (measure.p1){
+    // single point: show distance to origin as a practical "Measure" output
+    const dist0 = measure.p1.length();
+    $('measD').textContent = '—';
+    $('measDist').textContent = fmt(dist0);
+  } else {
+    $('measD').textContent = '—';
+    $('measDist').textContent = '—';
+  }
+
+  // buttons visual feedback
+  $('btnMeasure').classList.toggle('active', measure.mode==='measure');
+  $('btnBetween').classList.toggle('active', measure.mode==='between');
+}
+
+function setMeasureMode(mode){
+  if (!meshRoot){
+    setStatus('warn','önce model yükle');
+    return;
+  }
+  measure.mode = mode;
+  // reset picks on mode switch
+  measure.p1 = null;
+  measure.p2 = null;
+  clearMeasureGraphics();
+  setMeasureUI();
+  if (mode==='none') setStatus('ok','hazır');
+  else setStatus('ok', mode==='measure' ? 'measure: nokta seç' : 'between: 2 nokta seç');
+}
+
+function clearMeasureGraphics(){
+  if (!measure.group) return;
+  // remove children + dispose
+  while (measure.group.children.length){
+    const o = measure.group.children.pop();
+    o.geometry?.dispose?.();
+    o.material?.dispose?.();
+  }
+  if (measure.line){
+    measure.line.geometry?.dispose?.();
+    measure.line.material?.dispose?.();
+    measure.line = null;
+  }
+}
+
+function clearMeasureAll(){
+  measure.p1=null; measure.p2=null;
+  clearMeasureGraphics();
+  setMeasureUI();
+  if (measure.mode!=='none') setStatus('ok','ölçüm temizlendi');
+}
+
+function pickPoint(clientX, clientY){
+  if (!meshRoot) return null;
+  const canvas = $('c');
+  const rect = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -(((clientY - rect.top) / rect.height) * 2 - 1)
+  );
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObject(meshRoot, true);
+  if (!hits || !hits.length) return null;
+  return hits[0].point.clone();
+}
+
+function markerSize(){
+  // adaptive size: ~1% of bbox, fallback 2mm
+  if (!meshRoot) return 2;
+  const box = new THREE.Box3().setFromObject(meshRoot);
+  const s = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(s.x,s.y,s.z) || 200;
+  return Math.max(maxDim * 0.01, 1.2);
+}
+
+function addMarkerAt(p){
+  if (!measure.group) return;
+  const r = markerSize() * 0.35;
+  const g = new THREE.SphereGeometry(r, 14, 10);
+  const m = new THREE.MeshBasicMaterial({ color: 0xff6b35 });
+  const s = new THREE.Mesh(g, m);
+  s.position.copy(p);
+  measure.group.add(s);
+}
+
+function updateMeasureLine(){
+  if (!measure.group) return;
+  if (measure.line){
+    measure.group.remove(measure.line);
+    measure.line.geometry?.dispose?.();
+    measure.line.material?.dispose?.();
+    measure.line = null;
+  }
+  if (!(measure.p1 && measure.p2)) return;
+
+  const pts = new Float32Array([measure.p1.x,measure.p1.y,measure.p1.z, measure.p2.x,measure.p2.y,measure.p2.z]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+  const mat = new THREE.LineBasicMaterial({ color: 0x20d3ff });
+  measure.line = new THREE.Line(geo, mat);
+  measure.group.add(measure.line);
+}
+
+function handleMeasureClick(e){
+  if (measure.mode==='none') return;
+  if (!meshRoot) return;
+
+  const p = pickPoint(e.clientX, e.clientY);
+  if (!p){
+    setStatus('warn','yüzey seçilemedi');
+    return;
+  }
+
+  if (measure.mode==='measure'){
+    clearMeasureAll();
+    measure.p1 = p;
+    addMarkerAt(p);
+    setMeasureUI();
+    setStatus('ok','p1 seçildi');
+    return;
+  }
+
+  // between
+  if (!measure.p1){
+    measure.p1 = p;
+    addMarkerAt(p);
+    setMeasureUI();
+    setStatus('ok','p1 seçildi');
+  } else {
+    // if already had p2, restart with new p1
+    if (measure.p2){
+      clearMeasureAll();
+      measure.p1 = p;
+      addMarkerAt(p);
+      setMeasureUI();
+      setStatus('ok','p1 seçildi');
+      return;
+    }
+    measure.p2 = p;
+    addMarkerAt(p);
+    updateMeasureLine();
+    setMeasureUI();
+    setStatus('ok','p2 seçildi');
+  }
+}
+
+
+/* =========================
+   CAMERA
+========================= */
+function applyCamera(){
+  // convert spherical to cartesian
+  const x = sph.r * Math.sin(sph.phi) * Math.sin(sph.theta);
+  const y = sph.r * Math.cos(sph.phi);
+  const z = sph.r * Math.sin(sph.phi) * Math.cos(sph.theta);
+
+  camera.position.set(
+    target.x + panOff.x + x,
+    target.y + panOff.y + y,
+    target.z + panOff.z + z
+  );
+  camera.lookAt(target.x + panOff.x, target.y + panOff.y, target.z + panOff.z);
+}
+function resetView(){
+  sph.r = 6; sph.theta = Math.PI/4; sph.phi = Math.PI/3;
+  target.set(0,0,0); panOff.set(0,0,0);
+  applyCamera();
+  setStatus('ok','reset');
+}
+
+/* =========================
+   FIT (Fit to Window)
+========================= */
+function fitToWindow(){
+  if (!meshRoot) return;
+
+  const box = new THREE.Box3().setFromObject(meshRoot);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+
+  // distance so that object fits in view (simple heuristic)
+  sph.r = maxDim * 2.4;
+
+  // adjust near/far to prevent clipping and black screen issues
+  camera.near = Math.max(maxDim / 10000, 0.001);
+  camera.far  = Math.max(maxDim * 60, 2000);
+  camera.updateProjectionMatrix();
+
+  // fog tweak
+  if (scene.fog){
+    scene.fog.near = Math.max(sph.r*0.8, camera.near*10);
+    scene.fog.far  = Math.min(camera.far, Math.max(sph.r*6, 100));
+  }
+
+  // grid scale to model
+  try{
+    if (grid){
+      scene.remove(grid);
+      grid.geometry?.dispose();
+      grid.material?.dispose();
+    }
+    const gSize = Math.max(maxDim * 2.4, 20);
+    grid = new THREE.GridHelper(gSize, 20, 0x1a1d24, 0x1a1d24);
+    scene.add(grid);
+  }catch(_e){}
+
+  target.copy(center);
+  panOff.set(0,0,0);
+  applyCamera();
+  setStatus('ok','fit');
+}
+
+/* =========================
+   VIEW PRESETS
+========================= */
+function setViewPreset(which){
+  // keep CATIA-like: orientation snaps, distance unchanged
+  if (which === 'front'){ sph.phi = Math.PI/2; sph.theta = 0; }
+  if (which === 'right'){ sph.phi = Math.PI/2; sph.theta = Math.PI/2; }
+  if (which === 'top'){ sph.phi = 0.05; sph.theta = 0; }
+  if (which === 'iso'){ sph.phi = Math.PI/3; sph.theta = Math.PI/4; }
+  applyCamera();
+}
+
+/* =========================
+   MATERIAL / NORMALS
+========================= */
+function makeMaterial(){
+  return new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#20d3ff'),
+    metalness: 0.25,
+    roughness: 0.35,
+    side: THREE.DoubleSide
+  });
+}
+function smoothGeometry(geo){
+  // merge vertices + compute normals => better shading for triangulated STEP
+  try{
+    if (THREE.BufferGeometryUtils?.mergeVertices){
+      geo = THREE.BufferGeometryUtils.mergeVertices(geo, 1e-4);
+    }
+  }catch(_e){}
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/* =========================
+   MASS / VOLUME
+========================= */
+function computeVolumeM3FromObject(root){
+  if (!root) return 0;
+  root.updateMatrixWorld(true);
+
+  // assume viewer units are mm after STEP conversion; STL/OBJ commonly mm (user controlled externally)
+  // We'll treat geometry as mm by default -> meters scale = 0.001
+  const u2m = 0.001;
+
+  let vol = 0;
+  const tmp1 = new THREE.Vector3();
+  const tmp2 = new THREE.Vector3();
+  const tmp3 = new THREE.Vector3();
+  const m4 = new THREE.Matrix4();
+
+  root.traverse(o=>{
+    if (!o.isMesh || !o.geometry?.attributes?.position) return;
+    const g = o.geometry;
+    const pos = g.attributes.position.array;
+    const idx = g.index ? g.index.array : null;
+
+    m4.copy(o.matrixWorld);
+
+    const getV = (i, out)=>{
+      const x = pos[i*3], y = pos[i*3+1], z = pos[i*3+2];
+      out.set(x,y,z).applyMatrix4(m4).multiplyScalar(u2m);
+    };
+
+    if (idx){
+      for (let t=0; t<idx.length; t+=3){
+        getV(idx[t], tmp1); getV(idx[t+1], tmp2); getV(idx[t+2], tmp3);
+        vol += tmp1.dot(tmp2.clone().cross(tmp3));
+      }
+    } else {
+      const triCount = Math.floor(pos.length/9);
+      for (let t=0; t<triCount; t++){
+        const i = t*3;
+        getV(i, tmp1); getV(i+1, tmp2); getV(i+2, tmp3);
+        vol += tmp1.dot(tmp2.clone().cross(tmp3));
+      }
+    }
+  });
+
+  return Math.abs(vol)/6;
+}
+function updateMassUI(){
+  if (!meshRoot){
+    $('iVol').textContent='—';
+    $('iMass').textContent='—';
+    return;
+  }
+  const v = computeVolumeM3FromObject(meshRoot);
+  const m = v * (densityKgM3||0);
+  $('iVol').textContent = v>0 ? v.toExponential(4) : '—';
+  $('iMass').textContent = m>0 ? (m.toFixed(3)+' kg') : '—';
+}
+
+/* =========================
+   LOADERS: STL / OBJ / GLTF
+========================= */
+function clearModel(){
+  if (!meshRoot) return;
+  scene.remove(meshRoot);
+  meshRoot.traverse(o=>{
+    if (o.geometry) o.geometry.dispose();
+    if (o.material){
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(mm=>mm.dispose?.());
+    }
+  });
+  meshRoot = null;
+  clearMeasureAll();
+  measure.mode='none';
+  setMeasureUI();
+  updateMassUI();
+}
+
+var _loadedModelName = 'model';
+
+function updateInfo(name, fmt, vert, face){
+  _loadedModelName = name || 'model';
+  $('iName').textContent = _loadedModelName.slice(0,22);
+  $('iFmt').textContent  = (fmt||'—').toUpperCase();
+  $('iVert').textContent = (vert||0).toLocaleString('tr-TR');
+  $('iFace').textContent = (face||0).toLocaleString('tr-TR');
+  // STL indir butonunu aktif et
+  var btn = document.getElementById('btnDownloadSTL');
+  if (btn) btn.disabled = false;
+}
+
+function finalizeGeometry(geo, name, fmt){
+  geo = smoothGeometry(geo);
+  geo.computeBoundingBox();
+
+  const box = geo.boundingBox;
+  const center = new THREE.Vector3(); box.getCenter(center);
+  geo.translate(-center.x, -center.y, -center.z);
+
+  const mesh = new THREE.Mesh(geo, makeMaterial());
+  mesh.castShadow = true; mesh.receiveShadow = true;
+
+  clearModel();
+  meshRoot = new THREE.Group();
+  meshRoot.add(mesh);
+  scene.add(meshRoot);
+
+  const verts = geo.attributes.position?.count || 0;
+  const faces = geo.index ? Math.round(geo.index.count/3) : Math.round(verts/3);
+
+  updateInfo(name, fmt, verts, faces);
+  setOverlayVisible(false);
+  fitToWindow();
+  setStatus('ok', name || 'yüklendi');
+  updateMassUI();
+}
+
+function parseSTL(buf){
+  // Detect binary vs ascii
+  if (buf.byteLength > 84){
+    const dv = new DataView(buf);
+    const tri = dv.getUint32(80, true);
+    const exp = 84 + tri * 50;
+    if (exp === buf.byteLength) return parseSTLBinary(buf, tri);
+  }
+  const txt = new TextDecoder('utf-8', {fatal:false}).decode(buf);
+  if (txt.trim().toLowerCase().startsWith('solid')) return parseSTLAscii(txt);
+  // fallback binary try
+  const dv = new DataView(buf);
+  const tri = dv.getUint32(80, true);
+  if (tri>0 && tri<5e7) return parseSTLBinary(buf, tri);
+  throw new Error('STL formatı tanınamadı');
+}
+function parseSTLBinary(buf, tri){
+  const dv = new DataView(buf);
+  const pos = new Float32Array(tri*9);
+  const nor = new Float32Array(tri*9);
+  let off = 84;
+  for (let i=0;i<tri;i++){
+    const nx = dv.getFloat32(off,true), ny = dv.getFloat32(off+4,true), nz = dv.getFloat32(off+8,true);
+    off += 12;
+    for (let k=0;k<3;k++){
+      const b = i*9 + k*3;
+      pos[b]   = dv.getFloat32(off,true);
+      pos[b+1] = dv.getFloat32(off+4,true);
+      pos[b+2] = dv.getFloat32(off+8,true);
+      nor[b] = nx; nor[b+1]=ny; nor[b+2]=nz;
+      off += 12;
+    }
+    off += 2;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor,3));
+  return g;
+}
+function parseSTLAscii(txt){
+  const re = /vertex\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)/g;
+  const pts = [];
+  let m;
+  while ((m=re.exec(txt))) pts.push(+m[1],+m[2],+m[3]);
+  if (!pts.length) throw new Error('STL ASCII: vertex yok');
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts),3));
+  return g;
+}
+
+function parseOBJ(txt){
+  const vP=[], vN=[], outP=[], outN=[];
+  for (const raw of txt.split('\n')){
+    const ln = raw.trim();
+    if (!ln || ln.startsWith('#')) continue;
+    const p = ln.split(/\s+/);
+    if (p[0]==='v') vP.push(+p[1],+p[2],+p[3]);
+    else if (p[0]==='vn') vN.push(+p[1],+p[2],+p[3]);
+    else if (p[0]==='f'){
+      const f = p.slice(1).map(s=>s.split('/').map(x=>x?+x-1:null));
+      for (let i=1;i<f.length-1;i++){
+        for (const [vi,,ni] of [f[0],f[i],f[i+1]]){
+          outP.push(vP[vi*3], vP[vi*3+1], vP[vi*3+2]);
+          if (ni!=null && vN.length) outN.push(vN[ni*3], vN[ni*3+1], vN[ni*3+2]);
+        }
+      }
+    }
+  }
+  if (!outP.length) throw new Error('OBJ: vertex yok');
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(outP),3));
+  if (outN.length===outP.length) g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(outN),3));
+  return g;
+}
+
+let gltfReady = false;
+function ensureGLTFLoader(){
+  return new Promise((resolve,reject)=>{
+    if (gltfReady) return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js';
+    s.onload = ()=>{ gltfReady=true; resolve(); };
+    s.onerror = ()=>reject(new Error('GLTFLoader yüklenemedi (CDN)'));
+    document.head.appendChild(s);
+  });
+}
+async function loadGLTF(url, name){
+  showLoading(true, 'GLTF yükleniyor…');
+  try{
+    await ensureGLTFLoader();
+    const loader = new THREE.GLTFLoader();
+    loader.load(url, (gltf)=>{
+      showLoading(false);
+      clearModel();
+      const model = gltf.scene;
+      // recenter
+      const box = new THREE.Box3().setFromObject(model);
+      const c = box.getCenter(new THREE.Vector3());
+      model.position.sub(c);
+      model.traverse(o=>{
+        if (o.isMesh){
+          o.material?.dispose?.();
+          o.material = makeMaterial();
+          o.castShadow = true; o.receiveShadow = true;
+          o.geometry = smoothGeometry(o.geometry);
+        }
+      });
+      meshRoot = model;
+      scene.add(meshRoot);
+
+      let v=0,f=0;
+      meshRoot.traverse(o=>{
+        if (o.isMesh && o.geometry){
+          v += o.geometry.attributes.position?.count || 0;
+          f += o.geometry.index ? Math.round(o.geometry.index.count/3) : Math.round((o.geometry.attributes.position?.count||0)/3);
+        }
+      });
+      updateInfo(name, 'GLTF/GLB', v, f);
+      setOverlayVisible(false);
+      fitToWindow();
+      setStatus('ok', name);
+      updateMassUI();
+    }, undefined, (err)=>{
+      showLoading(false);
+      setStatus('warn','gltf hata');
+      alert('GLTF yükleme hatası: ' + (err?.message||err));
+    });
+  }catch(e){
+    showLoading(false);
+    setStatus('warn','gltf hata');
+    alert(e.message);
+  }
+}
+
+/* =========================
+   STEP via occt-import-js (WASM)
+========================= */
+let occt = null;
+let occtLoading = false;
+const OCCT_VER = '0.0.23';
+const OCCT_JS  = `https://cdn.jsdelivr.net/npm/occt-import-js@${OCCT_VER}/dist/occt-import-js.js`;
+
+function ensureOCCT(){
+  return new Promise((resolve,reject)=>{
+    if (occt) return resolve(occt);
+    if (occtLoading){
+      const t = setInterval(()=>{
+        if (occt){ clearInterval(t); resolve(occt); }
+      }, 80);
+      setTimeout(()=>{ clearInterval(t); reject(new Error('OCCT init timeout')); }, 20000);
+      return;
+    }
+    occtLoading = true;
+    const s = document.createElement('script');
+    s.src = OCCT_JS;
+    s.onload = ()=>{
+      const initFn = window.occtimportjs || window.OcctImportJs || window.occtImportJs;
+      if (typeof initFn !== 'function'){
+        occtLoading=false;
+        return reject(new Error('occt-import-js init fonksiyonu bulunamadı'));
+      }
+      initFn({ locateFile:(f)=>`https://cdn.jsdelivr.net/npm/occt-import-js@${OCCT_VER}/dist/${f}` })
+        .then(mod=>{ occt=mod; occtLoading=false; resolve(occt); })
+        .catch(err=>{ occtLoading=false; reject(err); });
+    };
+    s.onerror = ()=>{ occtLoading=false; reject(new Error('OCCT CDN erişilemedi')); };
+    document.head.appendChild(s);
+  });
+}
+
+function getTriParams(){
+  const q = $('meshQuality').value;
+  // Daha küçük => daha iyi radius, daha ağır mesh
+  // linearDeflectionType: bounding_box_ratio => parçaya göre adaptif
+  // not: linearDeflection numeric is a ratio here (occt-import-js)
+  // Biz ratioyu seçiyoruz:
+  let ratio, ang;
+  if (q==='ultra'){ ratio=0.00012; ang=0.06; }
+  else if (q==='high'){ ratio=0.00030; ang=0.10; }
+  else { ratio=0.00070; ang=0.18; }
+
+  return {
+    linearUnit: 'millimeter',
+    linearDeflectionType: 'bounding_box_ratio',
+    linearDeflection: ratio,
+    angularDeflection: ang
+  };
+}
+
+function meshesToSingleGeometry(meshes){
+  // convert occt meshes -> THREE BufferGeometry(s) merged
+  const geos = [];
+  let totalFaces = 0;
+  let totalVerts = 0;
+
+  for (const m of meshes){
+    const pos = m.attributes.position.array; // Float32Array
+    const nor = m.attributes.normal?.array || null;
+    const idx = m.index?.array || null;
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    if (nor) g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+    if (idx) g.setIndex(Array.from(idx));
+
+    // If no normals, compute
+    if (!nor) g.computeVertexNormals();
+
+    totalVerts += g.attributes.position.count;
+    totalFaces += idx ? Math.round(idx.length/3) : Math.round(g.attributes.position.count/3);
+
+    geos.push(g);
+  }
+
+  let merged = geos[0] || new THREE.BufferGeometry();
+  if (geos.length > 1){
+    merged = THREE.BufferGeometryUtils.mergeBufferGeometries(geos, false);
+    geos.forEach(x=>x.dispose());
+  }
+  merged = smoothGeometry(merged);
+
+  return { geo: merged, faces: totalFaces, verts: totalVerts };
+}
+
+async function loadSTEP(file){
+  showLoading(true, 'STEP triangulate…');
+  setStatus('ok','step işleniyor');
+  try{
+    const mod = await ensureOCCT();
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+
+    const triParams = getTriParams();
+    // Read STEP -> meshes
+    const res = mod.ReadStepFile(u8, triParams);
+    if (!res?.meshes?.length) throw new Error('Mesh üretilemedi (STEP içeriği boş olabilir)');
+
+    const {geo, faces, verts} = meshesToSingleGeometry(res.meshes);
+    showLoading(false);
+    finalizeGeometry(geo, file.name, 'STEP→MESH');
+    // override face/vert in UI with merged values
+    $('iVert').textContent = verts.toLocaleString('tr-TR');
+    $('iFace').textContent = faces.toLocaleString('tr-TR');
+
+  }catch(e){
+    showLoading(false);
+    setStatus('warn','step hata');
+    alert('STEP hata: ' + (e?.message||e));
+  }
+}
+
+/* =========================
+   NAVIGATION (CATIA-like)
+========================= */
+function setActiveTool(tool){
+  // purely visual highlight
+  $('btnRotate').classList.toggle('active', tool==='rot');
+  $('btnPan').classList.toggle('active', tool==='pan');
+  $('btnZoom').classList.toggle('active', tool==='zoom');
+}
+
+function attachNavigation(canvas){
+  // prevent context menu
+  canvas.addEventListener('contextmenu', e=>e.preventDefault());
+
+  canvas.addEventListener('mousedown', (e)=>{
+    // CATIA-like:
+    // MMB: rotate
+    // Shift+MMB: pan
+    // Ctrl+MMB: zoom (drag)
+    // RMB: pan (useful)
+    navAction = null;
+
+    if (e.button === 1){
+      if (e.ctrlKey) navAction='zoom';
+      else if (e.shiftKey) navAction='pan';
+      else navAction='rot';
+    } else if (e.button === 2){
+      navAction = 'pan';
+    }
+
+    if (!navAction) return;
+
+    dragging = true;
+    navStart.x = e.clientX; navStart.y = e.clientY;
+    navStart.r0 = sph.r;
+    navStart.theta0 = sph.theta; navStart.phi0 = sph.phi;
+    navStart.pan0.copy(panOff);
+
+    setActiveTool(navAction);
+    e.preventDefault();
+  });
+
+  window.addEventListener('mouseup', ()=>{
+    dragging = false;
+    navAction = null;
+    // Keep rotate highlighted as "default"
+    setActiveTool('rot');
+  });
+
+  window.addEventListener('mousemove', (e)=>{
+    if (!dragging || !navAction) return;
+    const dx = e.clientX - navStart.x;
+    const dy = e.clientY - navStart.y;
+
+    if (navAction==='rot'){
+      sph.theta = navStart.theta0 - dx*0.006;
+      sph.phi   = Math.max(0.04, Math.min(Math.PI-0.04, navStart.phi0 - dy*0.006));
+      applyCamera();
+    }
+    else if (navAction==='pan'){
+      // pan proportional to distance (CATIA feel)
+      const spd = sph.r * 0.0012;
+      const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+      const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize();
+
+      panOff.copy(navStart.pan0);
+      panOff.addScaledVector(right, -dx*spd);
+      panOff.addScaledVector(camera.up, dy*spd);
+      applyCamera();
+    }
+    else if (navAction==='zoom'){
+      // zoom by vertical drag
+      const base = 1.0022;
+      const factor = Math.pow(base, dy);
+      sph.r = clamp(navStart.r0 * factor, 0.00005, 1e12);
+      applyCamera();
+    }
+  });
+
+  // Wheel zoom - smooth and never "locks"
+  canvas.addEventListener('wheel', (e)=>{
+    e.preventDefault();
+    const base = e.shiftKey ? 1.006 : 1.0020;  // soft
+    const factor = Math.pow(base, e.deltaY);
+    sph.r = clamp(sph.r * factor, 0.00005, 1e12);
+    applyCamera();
+    setActiveTool('zoom');
+    clearTimeout(canvas._zt);
+    canvas._zt = setTimeout(()=>setActiveTool('rot'), 220);
+  }, {passive:false});
+}
+
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+/* =========================
+   INIT THREE
+========================= */
+function init(){
+  const canvas = $('c');
+  const view = $('view');
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x070a10);
+  scene.fog = new THREE.Fog(0x070a10, 30, 160);
+
+  camera = new THREE.PerspectiveCamera(45, view.clientWidth/view.clientHeight, 0.001, 2000);
+  applyCamera();
+
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(view.clientWidth, view.clientHeight);
+  renderer.shadowMap.enabled = true;
+
+  // lights
+  scene.add(new THREE.AmbientLight(0x31405a, 1.15));
+  dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+  dirLight.position.set(5,10,7);
+  dirLight.castShadow = true;
+  scene.add(dirLight);
+  const rim = new THREE.DirectionalLight(0x20d3ff, 0.18); rim.position.set(-5,3,-6); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0x9b7dff, 0.18); fill.position.set(0,-6,-10); scene.add(fill);
+
+  grid = new THREE.GridHelper(20, 20, 0x1a1d24, 0x1a1d24); scene.add(grid);
+  axes = new THREE.AxesHelper(1.6); scene.add(axes);
+
+// measure graphics group
+measure.group = new THREE.Group();
+scene.add(measure.group);
+setMeasureUI();
+
+
+  // navigation
+  attachNavigation(canvas);
+
+// measure picking (LMB) - keep separate from navigation (MMB/RMB)
+canvas.addEventListener('pointerdown', (e)=>{
+  if (e.button !== 0) return;
+  if (dragging) return;
+  handleMeasureClick(e);
+});
+
+
+  // resize
+  window.addEventListener('resize', ()=>{
+    camera.aspect = view.clientWidth/view.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(view.clientWidth, view.clientHeight);
+  });
+
+  // render loop
+  (function loop(){
+    requestAnimationFrame(loop);
+    renderer.render(scene, camera);
+  })();
+
+  wireUI();
+  wireFile();
+  setStatus('ok','hazır');
+}
+
+function wireUI(){
+  $('btnFit').addEventListener('click', fitToWindow);
+  $('btnReset').addEventListener('click', ()=>{ resetView(); setOverlayVisible(!meshRoot); });
+  $('btnFront').addEventListener('click', ()=>setViewPreset('front'));
+  $('btnRight').addEventListener('click', ()=>setViewPreset('right'));
+  $('btnTop').addEventListener('click', ()=>setViewPreset('top'));
+  $('btnIso').addEventListener('click', ()=>setViewPreset('iso'));
+
+  // Tool highlight buttons (visual only)
+  $('btnRotate').addEventListener('click', ()=>setActiveTool('rot'));
+  $('btnPan').addEventListener('click', ()=>setActiveTool('pan'));
+  $('btnZoom').addEventListener('click', ()=>setActiveTool('zoom'));
+
+// Measure buttons
+$('btnMeasure').addEventListener('click', ()=>{
+  setMeasureMode(measure.mode==='measure' ? 'none' : 'measure');
+});
+$('btnBetween').addEventListener('click', ()=>{
+  setMeasureMode(measure.mode==='between' ? 'none' : 'between');
+});
+$('btnClearMeasure').addEventListener('click', clearMeasureAll);
+
+
+  // Density
+  $('density').addEventListener('input', ()=>{
+    densityKgM3 = Math.max(0, Number($('density').value)||0);
+    updateMassUI();
+  });
+
+  // keyboard shortcuts
+  window.addEventListener('keydown', (e)=>{
+    if (e.target && (e.target.tagName==='INPUT' || e.target.tagName==='SELECT' || e.target.tagName==='TEXTAREA')) return;
+    if (e.key==='f' || e.key==='F') fitToWindow();
+    if (e.key==='r' || e.key==='R') { resetView(); setOverlayVisible(!meshRoot); }
+    if (e.key==='1') setViewPreset('front');
+    if (e.key==='2') setViewPreset('right');
+    if (e.key==='3') setViewPreset('top');
+    if (e.key==='4') setViewPreset('iso');
+    if (e.key==='Escape') setMeasureMode('none');
+  });
+}
+
+function wireFile(){
+  const dz = $('dropZone');
+  const fi = $('fileInput');
+
+  fi.addEventListener('change', async ()=>{
+    const f = fi.files?.[0];
+    fi.value = '';
+    if (f) await handleFile(f);
+  });
+
+  dz.addEventListener('dragenter', (e)=>{ e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragover', (e)=>{ e.preventDefault(); });
+  dz.addEventListener('dragleave', ()=>dz.classList.remove('drag'));
+  dz.addEventListener('drop', async (e)=>{
+    e.preventDefault();
+    dz.classList.remove('drag');
+    const f = e.dataTransfer.files?.[0];
+    if (f) await handleFile(f);
+  });
+
+  // also allow dropping onto canvas area
+  $('view').addEventListener('dragover', (e)=>{ e.preventDefault(); });
+  $('view').addEventListener('drop', async (e)=>{
+    e.preventDefault();
+    const f = e.dataTransfer.files?.[0];
+    if (f) await handleFile(f);
+  });
+}
+
+async function handleFile(f){
+  const name = f.name || 'model';
+  const ext = name.split('.').pop().toLowerCase();
+
+  setStatus('ok','yükleniyor');
+  showLoading(true, 'Dosya okunuyor…');
+
+  try{
+    if (ext==='stp' || ext==='step'){
+      showLoading(false);
+      await loadSTEP(f);
+      return;
+    }
+
+    if (ext==='stl'){
+      const buf = await f.arrayBuffer();
+      const geo = parseSTL(buf);
+      showLoading(false);
+      finalizeGeometry(geo, name, 'STL');
+      return;
+    }
+
+    if (ext==='obj'){
+      const txt = await f.text();
+      const geo = parseOBJ(txt);
+      showLoading(false);
+      finalizeGeometry(geo, name, 'OBJ');
+      return;
+    }
+
+    if (ext==='gltf' || ext==='glb'){
+      showLoading(false);
+      const url = URL.createObjectURL(f);
+      await loadGLTF(url, name);
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    showLoading(false);
+    setStatus('warn','format yok');
+    alert('Desteklenmeyen format: .' + ext);
+
+  }catch(e){
+    showLoading(false);
+    setStatus('warn','hata');
+    alert('Hata: ' + (e?.message||e));
+    console.error(e);
+  }
+}
+
+/* ── STL EXPORT ── */
+function downloadSTL() {
+  if (!meshRoot) return;
+
+  var positions = [];
+  meshRoot.traverse(function(o) {
+    if (!o.isMesh || !o.geometry) return;
+    var geo = o.geometry.clone();
+    // index varsa non-indexed'e çevir
+    if (geo.index) geo = geo.toNonIndexed();
+    geo.applyMatrix4(o.matrixWorld);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i += 3) {
+      var ax = pos.getX(i),   ay = pos.getY(i),   az = pos.getZ(i);
+      var bx = pos.getX(i+1), by = pos.getY(i+1), bz = pos.getZ(i+1);
+      var cx = pos.getX(i+2), cy = pos.getY(i+2), cz = pos.getZ(i+2);
+      // Normal hesapla
+      var ux = bx-ax, uy = by-ay, uz = bz-az;
+      var vx = cx-ax, vy = cy-ay, vz = cz-az;
+      var nx = uy*vz - uz*vy;
+      var ny = uz*vx - ux*vz;
+      var nz = ux*vy - uy*vx;
+      var nl = Math.sqrt(nx*nx+ny*ny+nz*nz) || 1;
+      positions.push([nx/nl, ny/nl, nz/nl, ax,ay,az, bx,by,bz, cx,cy,cz]);
+    }
+  });
+
+  var triCount = positions.length;
+  var buf = new ArrayBuffer(84 + triCount * 50);
+  var dv  = new DataView(buf);
+
+  // 80 byte header
+  var header = 'STL exported by CAD NAV';
+  for (var i = 0; i < 80; i++) {
+    dv.setUint8(i, i < header.length ? header.charCodeAt(i) : 0);
+  }
+  dv.setUint32(80, triCount, true);
+
+  var offset = 84;
+  for (var t = 0; t < triCount; t++) {
+    var d = positions[t];
+    dv.setFloat32(offset,    d[0],  true); // nx
+    dv.setFloat32(offset+4,  d[1],  true); // ny
+    dv.setFloat32(offset+8,  d[2],  true); // nz
+    dv.setFloat32(offset+12, d[3],  true); // ax
+    dv.setFloat32(offset+16, d[4],  true); // ay
+    dv.setFloat32(offset+20, d[5],  true); // az
+    dv.setFloat32(offset+24, d[6],  true); // bx
+    dv.setFloat32(offset+28, d[7],  true); // by
+    dv.setFloat32(offset+32, d[8],  true); // bz
+    dv.setFloat32(offset+36, d[9],  true); // cx
+    dv.setFloat32(offset+40, d[10], true); // cy
+    dv.setFloat32(offset+44, d[11], true); // cz
+    dv.setUint16(offset+48,  0,     true); // attribute
+    offset += 50;
+  }
+
+  var blob = new Blob([buf], { type: 'application/octet-stream' });
+  var url  = URL.createObjectURL(blob);
+  var a    = document.createElement('a');
+  var baseName = _loadedModelName.replace(/\.[^.]+$/, '');
+  a.href     = url;
+  a.download = baseName + '.stl';
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+}
+
+/* start */
+init();
+
+/* ── PANEL TOGGLE ── */
+function togglePanel() {
+  var panel = document.getElementById('leftPanel');
+  var btn   = document.getElementById('panelToggle');
+  var isCollapsed = panel.classList.toggle('collapsed');
+  btn.classList.toggle('collapsed', isCollapsed);
+  btn.style.left = isCollapsed ? '0' : 'var(--panel-w)';
+}
+document.getElementById('panelToggle').style.left = 'var(--panel-w)';
+
+</script>
+</body>
+</html>
